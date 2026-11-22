@@ -17,7 +17,7 @@ localparam CONF_STR = {
 	"-;",
 	"F1,CH8SC8,Load Program;",
 	"-;",
-	"O[2],CPU Speed,Fast,Slow;",
+	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
 	"-;",
 	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
@@ -151,12 +151,11 @@ assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 
 
 wire clk_sys; // 50MHz
-wire clk_cpu_fast, clk_cpu_slow; // 6.25KHz or 2.5KHz
 wire clk_video; // 14.08512MHz = 8x the VIP's 1861 dot clock; also CLK_VIDEO
 wire clk_12k; // 6 KHz, despite the name
 wire clk_1m; // 1MHz, for dividing into the required smaller amounts
 wire locked;
-wire cpu_clk;
+reg cpu_clk = 0;
 wire error;
 
 pll pll
@@ -177,12 +176,19 @@ always @(posedge CLK_50M) begin
 end
 assign clk_1m = clk_1m_r;
 
-reg [6:0] clkdiv_12_5_count;
-always @(posedge clk_1m) begin
-	clkdiv_12_5_count <= clkdiv_12_5_count + 7'd1;
-	if (clkdiv_12_5_count == 79) begin
-		clk_cpu_fast <= ~clk_cpu_fast;
-		clkdiv_12_5_count <= 0;
+reg [13:0] cpu_clk_count = 14'd3999;
+always @(posedge clk_sys) begin
+	if (cpu_clk_count == 0) begin
+		cpu_clk <= ~cpu_clk;
+		// Pick the next half-period at a clock edge so changing speed can't cut a pulse short.
+		case (status[3:2])
+			2'd0: cpu_clk_count <= 14'd3999; // Fast: 6.25 kHz
+			2'd1: cpu_clk_count <= 14'd832;  // Turbo: 30 kHz
+			2'd2: cpu_clk_count <= 14'd416;  // Max: 60 kHz
+			2'd3: cpu_clk_count <= 14'd9999; // Slow: 2.5 kHz
+		endcase
+	end else begin
+		cpu_clk_count <= cpu_clk_count - 1'b1;
 	end
 end
 
@@ -195,18 +201,8 @@ always @(posedge clk_1m) begin
 	end
 end
 
-reg [7:0] clkdiv_5_count;
-always @(posedge clk_1m) begin
-	clkdiv_5_count <= clkdiv_5_count + 8'd1;
-	if (clkdiv_5_count == 199) begin
-		clk_cpu_slow <= ~clk_cpu_slow;
-		clkdiv_5_count <= 0;
-	end
-end
-
 assign clk_sys = CLK_50M;
 assign CLK_VIDEO = clk_video;
-assign cpu_clk = status[2] ? clk_cpu_slow : clk_cpu_fast;
 
 // Reset circuit
 
