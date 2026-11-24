@@ -312,13 +312,18 @@ always @(posedge clk) begin
 							// exit interpreter - do nothing (wait for user reset)
 							error <= 1;
 						end
-						16'h00FE: begin
+						// Lores and hires lay out the framebuffer differently, so
+						// a mode switch clears it (as Octo and modern SCHIP do)
+						// instead of showing the old bytes rearranged.
+						16'h00FE: if (blit_done) begin
 							hires <= 0;
-							state <= `STATE_SETUP_R1;
+							blit_op <= `BLIT_OP_CLEAR;
+							state <= `STATE_BLIT_START;
 						end
-						16'h00FF: begin
+						16'h00FF: if (blit_done) begin
 							hires <= 1;
-							state <= `STATE_SETUP_R1;
+							blit_op <= `BLIT_OP_CLEAR;
+							state <= `STATE_BLIT_START;
 						end
 						16'h1???: begin
 							pc <= instr[11:0];
@@ -569,8 +574,10 @@ always @(posedge clk) begin
 			end
 			`STATE_BLIT_RESULT: if (blit_done) begin
 				blit_enable <= 1'd0;
+				// only sprites set VF; clear and scroll leave it alone
 				d_reg <= 15;
-				d_write <= 1;
+				d_write <= blit_op == `BLIT_OP_SPRITE ||
+				           blit_op == `BLIT_OP_SPRITE_16;
 				d_new <= blit_collision;
 				state <= `STATE_SETUP_R1;
 			end
