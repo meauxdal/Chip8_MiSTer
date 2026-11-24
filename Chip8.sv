@@ -225,7 +225,40 @@ reg rom_download_d = 0;
 reg error_d = 0;
 reg configured = 0;
 
-wire reset_hold = buttons[1] | status[0] | RESET | ~configured;
+// Program RAM fill. A loaded program only overwrites its own bytes, so the
+// rest of 0x200-0xFFF would still hold the start-up splash or the previous
+// program. Programs expect it to read as zero (Rule 30 even loads registers
+// from past its own end), so once a download ends, write zeros from the
+// byte after the last one loaded up to 0xFFF. The CPU is held in reset
+// meanwhile; 0xE00 bytes at clk_sys take about 72 us.
+
+reg        filling = 0;
+reg [11:0] fill_addr = 0;
+reg [11:0] load_end = 12'h200;
+
+always @(posedge clk_sys) begin
+	if (rom_download) begin
+		filling <= 1'b0;
+		if (!rom_download_d)
+			load_end <= 12'h200;
+		else if (ioctl_wr)
+			load_end <= ioctl_addr[11:0] + 12'h201;
+	end else if (rom_download_d) begin
+		// load_end wraps to 0 when the program ran up to 0xFFF
+		filling <= (load_end != 12'h000);
+		fill_addr <= load_end;
+	end else if (filling) begin
+		if (fill_addr == 12'hFFF)
+			filling <= 1'b0;
+		fill_addr <= fill_addr + 1'd1;
+	end
+end
+
+// rom_download_d covers the one clock between the download ending and
+// filling starting, so the RAM port and CPU halt don't drop in between.
+wire ram_loading = rom_download | rom_download_d | filling;
+
+wire reset_hold = buttons[1] | status[0] | RESET | ~configured | filling;
 
 always @(posedge clk_sys) begin
 	rom_download_d <= rom_download;
@@ -266,7 +299,7 @@ chip8 chip8machine(
 	.cpu_clk(cpu_clk),
 	.blit_clk(clk_sys),
 
-	.cpu_halt(rom_download),
+	.cpu_halt(ram_loading),
 
 	.ntsc(1'b1),
 	.vga_wide(1'b0),
@@ -287,11 +320,11 @@ chip8 chip8machine(
 	.ps2_clk(ps2_clk),
 	.joy_keys(joy_keys),
 
-	.uploading(rom_download),
-	.upload_en(ioctl_wr & rom_download),
+	.uploading(ram_loading),
+	.upload_en(filling | (ioctl_wr & rom_download)),
 	.upload_clk(clk_sys),
-	.upload_addr(ioctl_addr[11:0] + 12'd512),
-	.upload_data(ioctl_data),
+	.upload_addr(filling ? fill_addr : ioctl_addr[11:0] + 12'd512),
+	.upload_data(filling ? 8'd0 : ioctl_data),
 
 	.error(error)
 );
