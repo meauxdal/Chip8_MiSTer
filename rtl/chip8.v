@@ -151,9 +151,22 @@ always @(posedge keyboard_ready)
 
 // CPU memory
 
+wire restore_low_ram;
+wire restoring_low_ram;
+util_sync_domain RestoreSync(blit_clk, res, restore_low_ram);
+
+// Release the CPU only after the RAM restore has finished.
+wire reset_pending = res | restoring_low_ram;
+reg [1:0] cpu_reset = 2'b11;
+always @(posedge cpu_clk or posedge reset_pending)
+	if (reset_pending)
+		cpu_reset <= 2'b11;
+	else
+		cpu_reset <= {cpu_reset[0], 1'b0};
+
 cpu_memory CpuMemory(
 	.a_clk      (uploading ? upload_clk : cpu_clk),
-	.a_en       (uploading ? upload_en : cpu_en),
+	.a_en       (uploading ? upload_en : cpu_en && !cpu_reset[1]),
 	.a_write    (uploading ? 1'b1 : cpu_wr),
 	.a_data_out (cpu_data_out),
 	.a_data_in  (uploading ? upload_data : cpu_data_in),
@@ -161,7 +174,9 @@ cpu_memory CpuMemory(
 	
 	.b_data (blit_ram_data),
 	.b_addr (blit_ram_addr),
-	.b_clk  (blit_clk)
+	.b_clk  (blit_clk),
+	.restore(restore_low_ram),
+	.restoring(restoring_low_ram)
 );
 
 vga_block Vga(
@@ -216,7 +231,7 @@ blitter Blitter(
 // CPU
 
 cpu CPU(
-	.res(res),
+	.res(cpu_reset[1]),
 	
 	.clk(cpu_clk),
 	.clk_60hz_in(vga_vsync),

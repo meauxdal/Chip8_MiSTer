@@ -243,6 +243,8 @@ always @(posedge clk) begin
 		sound_timer <= 0;
 		state <= `STATE_SETUP_R1;
 		nstate <= `STATE_SETUP_R1;
+		ram_en <= 0;
+		ram_wr <= 0;
 		x_write <= 0;
 		d_write <= 0;
 		sp <= 0;
