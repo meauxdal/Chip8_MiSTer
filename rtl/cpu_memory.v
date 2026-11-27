@@ -26,16 +26,25 @@ module cpu_memory(
 	input		  [11:0]	a_addr,
 	
 	input					b_clk,
+	input					restore,
+	output reg			restoring = 1'b1,
 	output reg [7:0]	b_data,
 	input		 [11:0]	b_addr
 );
 
 reg [7:0] ram [0:4095];
+reg [7:0] boot_ram [0:511];
+reg [8:0] restore_addr = 0;
+reg restore_d = 0;
+wire [11:0] port_b_addr = restoring ? {3'b000, restore_addr} : b_addr;
+integer byte_index;
 
 initial begin
-	$readmemh("../rom/font_large.vh", ram, 0, 255);
-	$readmemh("../rom/font_small.vh", ram, 256, 383);
-	$readmemh("../rom/reset.vh", ram, 384);
+	for (byte_index = 0; byte_index < 512; byte_index = byte_index + 1)
+		boot_ram[byte_index] = 0;
+	$readmemh("../rom/font_large.vh", boot_ram, 0, 255);
+	$readmemh("../rom/font_small.vh", boot_ram, 256, 383);
+	$readmemh("../rom/reset.vh", boot_ram, 384);
 //	$readmemh("../rom/title.vh", ram, 512);
 	$readmemh("../rom/logo.vh", ram, 512);
 	
@@ -56,16 +65,28 @@ end
 
 always @(posedge a_clk)
 	if (a_en) begin
-		// Write protect the lower 512 bytes (charset)
-		if (a_write) begin
-			if (|a_addr[11:9])
-				ram[a_addr] <= a_data_in;
-		end else begin
+		if (a_write)
+			ram[a_addr] <= a_data_in;
+		else
 			a_data_out <= ram[a_addr];
-		end
 	end
 
-always @(posedge b_clk)
-	b_data <= ram[b_addr];
+// The blitter's port restores the fonts and reset program while the CPU is held
+// in reset. Games can use the entire address range once the copy finishes.
+always @(posedge b_clk) begin
+	restore_d <= restore;
+	if (restoring)
+		ram[port_b_addr] <= boot_ram[restore_addr];
+	else
+		b_data <= ram[port_b_addr];
+
+	if (restore && !restore_d) begin
+		restoring <= 1'b1;
+		restore_addr <= 0;
+	end else if (restoring) begin
+		restoring <= !(&restore_addr);
+		restore_addr <= restore_addr + 1'b1;
+	end
+end
 
 endmodule
