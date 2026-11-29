@@ -26,6 +26,7 @@ localparam CONF_STR = {
 	"H0F2,GBP,Load Custom Palette;",
 	"-;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"O[22],Pixel aspect,VIP,1:1;",
 	"O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"O[20],Borders,Hide,Show;",
@@ -416,6 +417,11 @@ video_mixer #(.LINE_LENGTH(256), .GAMMA(1)) video_mixer
 
 wire [1:0] ar = status[122:121];
 
+// Original aspect. VIP pixels are slightly tall. 1:1 makes them square: the
+// playfield (Borders Hide) is 2:1, the whole raster (Borders Show) is 384x240.
+wire [11:0] arx_orig = !status[22] ? 12'd1703 : status[20] ? 12'd8 : 12'd2;
+wire [11:0] ary_orig = !status[22] ? 12'd980  : status[20] ? 12'd5 : 12'd1;
+
 video_freak video_freak
 (
 	.CLK_VIDEO(CLK_VIDEO),
@@ -427,8 +433,8 @@ video_freak video_freak
 	.VIDEO_ARX(VIDEO_ARX),
 	.VIDEO_ARY(VIDEO_ARY),
 	.VGA_DE_IN(vga_de),
-	.ARX((!ar) ? 12'd1703 : (ar - 1'd1)),
-	.ARY((!ar) ? 12'd980  : 12'd0),
+	.ARX((!ar) ? arx_orig : (ar - 1'd1)),
+	.ARY((!ar) ? ary_orig : 12'd0),
 	.CROP_SIZE(12'd0),
 	.CROP_OFF(5'd0),
 	.SCALE(status[6:5])
