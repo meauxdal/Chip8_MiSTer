@@ -61,6 +61,7 @@ module cpu(
 	input						clk_60hz_in,
 	input						vsync_in,
 	input						halt,
+	input						quirk_vip,	// CHIP-8: shift VY, FX55/FX65 advance I
 
 	input			[15:0]	keyMatrix,
 
@@ -161,7 +162,7 @@ reg [7:0] instr_buf;
 
 wire [15:0] instr = {instr_buf, ram_out};
 
-wire [3:0] fvx = instr[15:12] == 4'hB ? 4'd0 : instr[11:8];
+wire [3:0] fvx = (instr[15:12] == 4'hB && quirk_vip) ? 4'd0 : instr[11:8];	// BNNN: V0; SCHIP BXNN: VX
 wire [3:0] fvy = instr[7:4];
 wire [7:0] fkk = instr[7:0];
 
@@ -195,6 +196,8 @@ CpuRegisters Registers(
 	.nd(d_new),
 	.d(d_reg)
 );
+
+wire [7:0] shift_src = quirk_vip ? vy : vx;
 
 wire[12:0] i_plus_vx = i + vx + 0;
 
@@ -385,7 +388,7 @@ always @(posedge clk) begin
 							state <= `STATE_SETUP_R1;
 						end
 						16'h8??6: begin
-							store_vfvx({vx[0], 1'd0, vx[7:1]});
+							store_vfvx({shift_src[0], 1'd0, shift_src[7:1]});
 							state <= `STATE_SETUP_R1;
 						end
 						16'h8??7: begin
@@ -393,7 +396,7 @@ always @(posedge clk) begin
 							state <= `STATE_SETUP_R1;
 						end
 						16'h8??E: begin
-							store_vfvx({vx, 1'd0});
+							store_vfvx({shift_src, 1'd0});
 							state <= `STATE_SETUP_R1;
 						end
 						16'h9??0: begin
@@ -479,6 +482,8 @@ always @(posedge clk) begin
 							ram_en <= 1'd1;
 							ram_wr <= 1'd0;
 							ram_addr <= i;
+							if (quirk_vip)
+								i <= i + fvx + 1'd1;
 							state <= `STATE_WAIT;
 							nstate <= `STATE_MEM_R;
 						end
@@ -552,6 +557,8 @@ always @(posedge clk) begin
 				ram_en <= 1;
 				ram_wr <= 1;
 				ram_addr <= i;
+				if (quirk_vip)
+					i <= i + fvx + 1'd1;
 				
 				if (fvx == 0) begin
 					state <= `STATE_SETUP_R1;

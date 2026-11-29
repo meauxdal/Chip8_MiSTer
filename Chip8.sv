@@ -18,6 +18,7 @@ localparam CONF_STR = {
 	"F1,CH8SC8,Load Program;",
 	"-;",
 	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
+	"O[21],Quirks,SCHIP,CHIP-8;",
 	"-;",
 	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
@@ -296,6 +297,7 @@ chip8 chip8machine(
 	.blit_clk(clk_sys),
 
 	.cpu_halt(ram_loading),
+	.quirk_vip(status[21]),
 
 	.ntsc(1'b1),
 	.vga_wide(1'b0),

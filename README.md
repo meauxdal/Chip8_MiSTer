@@ -18,6 +18,8 @@ The Borders option is makes the OSD larger over analog; by default it is scrunch
 
 The CPU Speed menu offers Fast (about 1,250 instructions per second), Turbo (6,000), Max (12,000), and Slow (500). These rates are for five-cycle instructions. Turbo and Max target the CHIP-8 database recommendations of 100 and 200 instructions per frame at 60 Hz.
 
+The Quirks menu selects SCHIP behaviour (the default) or original CHIP-8, where 8XY6/8XYE shift VY into VX and FX55/FX65 advance I. Use CHIP-8 for programs written for the COSMAC VIP.
+
 Palettes are supported via [.gbp](https://www.nortakales.com/page/gbpEditor). For examples see the [Palettes](https://github.com/MiSTer-devel/Gameboy_MiSTer/tree/master/Palette) folder in the Gameboy_MiSTer repository.
 
 The Chip-8 machine has a hex keypad for input. This has been mapped to the PC keyboard as follows:
