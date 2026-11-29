@@ -23,6 +23,7 @@ module chip8(
 	input				blit_clk,	// 100.000.000 Hz clock, or as fast as it can get.
 	
 	input				cpu_halt,
+	input				quirk_vip,
 	
 	input				ntsc,
 	input				vga_wide,
@@ -237,6 +238,7 @@ cpu CPU(
 	.clk_60hz_in(vga_vsync),
 	.vsync_in(vga_beam_outside),
 	.halt(cpu_halt || uploading),
+	.quirk_vip(quirk_vip),
 	
 	.keyMatrix(uploading ? 16'd0 : (keyboard_matrix | joy_keys)),
 	
