@@ -14,7 +14,9 @@ SuperChip has traditionally been implemented as a virtual machine, but this is a
 Press F12 to bring up the OSD. From here you can select a .CH8-file to load.
 
 Video output timings match COSMAC VIP (original CHIP-8 target). 15.7kHz support (60Hz SD CRT).
-The Borders option is makes the OSD larger over analog; by default it is scrunched.
+The Borders option makes the OSD larger over analog; by default it is scrunched.
+
+Pixel aspect 1:1 shows square pixels over HDMI when Aspect ratio is Original. Analog output keeps the VIP shape.
 
 The CPU Speed menu offers Fast (about 1,250 instructions per second), Turbo (6,000), Max (12,000), and Slow (500). These rates are for five-cycle instructions. Turbo and Max target the CHIP-8 database recommendations of 100 and 200 instructions per frame at 60 Hz.
 
