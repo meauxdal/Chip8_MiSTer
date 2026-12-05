@@ -20,6 +20,7 @@
 module blitter(
 	input				clk,
 	input				hires,
+	input				half_pixels,
 	
 	input	[2:0]		operation,
 	input	[11:0]	src,
@@ -45,7 +46,11 @@ module blitter(
 `define STATE_DONE		2'd2
 
 wire[8:0] bufSize;
-assign bufSize = hires ? 9'd511 : 9'd127;
+// HP-48 low resolution draws 2x2 pixels into the 128x64 buffer. Scrolling
+// uses the same physical offsets in both resolutions.
+wire double_pixels = half_pixels && !hires;
+wire wide_buffer = hires || half_pixels;
+assign bufSize = wide_buffer ? 9'd511 : 9'd127;
 
 reg[1:0] state = `STATE_WAITING;
 reg[2:0]	subState;
@@ -83,11 +88,11 @@ reg	[3:0]	scrollCarry;
 
 wire hiresLineStart = buf_addr[2:0] == 3'b000;
 wire loresLineStart = buf_addr[1:0] == 2'b00;
-wire lineStart = hires ? hiresLineStart : loresLineStart;
+wire lineStart = wide_buffer ? hiresLineStart : loresLineStart;
 
-wire hiresLineEnd = (hires) && (buf_addr[2:0] == 3'b111);
-wire loresLineEnd = (!hires) && (buf_addr[1:0] == 2'b11);
-wire lineEnd = hires ? hiresLineEnd : loresLineEnd;
+wire hiresLineEnd = buf_addr[2:0] == 3'b111;
+wire loresLineEnd = buf_addr[1:0] == 2'b11;
+wire lineEnd = wide_buffer ? hiresLineEnd : loresLineEnd;
 
 wire scrollLeft = operation == `BLIT_OP_SCROLL_LEFT;
 
@@ -148,7 +153,7 @@ assign hiresScrollSrc = {destY[3:0], 3'd0};
 wire	[5:0] loresScrollSrc;
 assign loresScrollSrc = {destY[3:0], 2'd0};
 wire	[8:0] scrollSrc;
-assign scrollSrc = bufSize - (hires ? hiresScrollSrc : loresScrollSrc);
+assign scrollSrc = bufSize - (wide_buffer ? hiresScrollSrc : loresScrollSrc);
 
 reg	[8:0]	scrollDownDest, scrollDownSrc;
 
@@ -222,22 +227,23 @@ endtask
 `define SPRITE_STATE_R2				3'd6
 `define SPRITE_STATE_R2_WAIT		3'd7
 
-wire [3:0]	spriteScroll;
-assign spriteScroll = destX[3:0];
+wire [6:0] spriteX = double_pixels ? {destX[5:0], 1'b0} : destX;
+wire [3:0] spriteScroll = spriteX[3:0];
 
 wire	[8:0] hiresSpriteLine;
-assign hiresSpriteLine = {destY, 3'b000};
+wire [5:0] spriteY = double_pixels ? {destY[4:0], 1'b0} : destY;
+assign hiresSpriteLine = {spriteY, 3'b000};
 
 wire	[8:0] loresSpriteLine;
 assign loresSpriteLine = {destY[4:0], 2'b00};	// start row wraps at 32
 
 wire	[8:0]	spriteOffset;
-assign spriteOffset = hires ? destX[6:4] : destX[5:4];
+assign spriteOffset = wide_buffer ? spriteX[6:4] : spriteX[5:4];
 
-wire at_right_border = hires ? &spriteOffset[2:0] : &spriteOffset[1:0];
+wire at_right_border = wide_buffer ? &spriteOffset[2:0] : &spriteOffset[1:0];
 
 wire	[8:0] spriteDestBegin;
-assign spriteDestBegin = (hires ? hiresSpriteLine : loresSpriteLine) + spriteOffset;
+assign spriteDestBegin = (wide_buffer ? hiresSpriteLine : loresSpriteLine) + spriteOffset;
 
 wire	[8:0] spriteModuloLores;
 assign spriteModuloLores = 3;
@@ -246,12 +252,13 @@ wire	[8:0] spriteModuloHires;
 assign spriteModuloHires = 7;
 
 wire	[8:0] spriteModulo;
-assign spriteModulo = hires ? spriteModuloHires : spriteModuloLores;
+assign spriteModulo = wide_buffer ? spriteModuloHires : spriteModuloLores;
 
 reg [7:0] spriteHighByte;
 
 wire [31:0] spriteScrolledBitmap16 = {spriteHighByte, cpu_out, 16'd0} >> spriteScroll;
 
+wire spriteWide = operation == `BLIT_OP_SPRITE_16 && !double_pixels;
 wire [3:0] spriteHeightLessOne = operation == `BLIT_OP_SPRITE_16 ? 4'd15 : (srcHeight - 1'd1);
 
 wire [6:0] spriteLastLine = (hires ? destY[5:0] : destY[4:0]) + spriteHeightLessOne;
@@ -269,7 +276,15 @@ reg	[3:0] spriteLineCount;
 
 wire [31:0] spriteScrolledBitmap8 = {cpu_out, 24'd0} >> spriteScroll;
 
-wire [31:0] spriteScrolledBitmap = operation == `BLIT_OP_SPRITE_16 ? spriteScrolledBitmap16 : spriteScrolledBitmap8;
+reg spriteSecondRow;
+wire [15:0] spriteDoubledBitmap;
+genvar spriteBit;
+generate for (spriteBit = 0; spriteBit < 8; spriteBit = spriteBit + 1) begin : DoubleSpriteBits
+	assign spriteDoubledBitmap[2*spriteBit +: 2] = {2{cpu_out[spriteBit]}};
+end endgenerate
+wire [31:0] spriteScrolledDoubled = {spriteDoubledBitmap, 16'd0} >> spriteScroll;
+wire [31:0] spriteScrolledBitmap = double_pixels ? spriteScrolledDoubled :
+	spriteWide ? spriteScrolledBitmap16 : spriteScrolledBitmap8;
 
 task init_sprite;
 	begin
@@ -284,6 +299,7 @@ task init_sprite;
 		collision <= 0;
 		
 		spriteLineCount <= spriteHeightLessOne - excessLines;
+		spriteSecondRow <= 0;
 	end;
 endtask
 
@@ -291,7 +307,7 @@ task run_sprite;
 	begin;
 		case(subState)
 			`SPRITE_STATE_WAIT1: begin
-				subState <= operation == `BLIT_OP_SPRITE_16 ? `SPRITE_STATE_R2 : `SPRITE_STATE_RW1;
+				subState <= spriteWide ? `SPRITE_STATE_R2 : `SPRITE_STATE_RW1;
 			end
 			`SPRITE_STATE_R2: begin
 				spriteHighByte <= cpu_out;
@@ -322,16 +338,20 @@ task run_sprite;
 				subState <= `SPRITE_STATE_SETUP1;
 			end
 			`SPRITE_STATE_SETUP1: begin
-				cpu_addr <= cpu_addr + 1'd1;
 				buf_addr <= buf_addr + spriteModulo;
 				buf_write <= 0;
 				
-				if (spriteLineCount == 0) begin
+				if (double_pixels && !spriteSecondRow) begin
+					spriteSecondRow <= 1;
+					subState <= `SPRITE_STATE_WAIT1;
+				end else if (spriteLineCount == 0) begin
 					state <= `STATE_DONE;
 					buf_enable <= 0;
 				end else begin
+					cpu_addr <= cpu_addr + 1'd1;
 					subState <= `SPRITE_STATE_WAIT1;
 					spriteLineCount <= spriteLineCount - 1'd1;
+					spriteSecondRow <= 0;
 				end;
 			end
 		endcase;

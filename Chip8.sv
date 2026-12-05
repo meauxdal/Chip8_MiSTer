@@ -19,6 +19,7 @@ localparam CONF_STR = {
 	"-;",
 	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
 	"O[21],Quirks,SCHIP,CHIP-8;",
+	"O[23],SCHIP low-res,Modern,HP-48;",
 	"-;",
 	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
@@ -158,7 +159,6 @@ wire clk_12k; // 6 KHz, despite the name
 wire clk_1m; // 1MHz, for dividing into the required smaller amounts
 wire locked;
 reg cpu_clk = 0;
-wire error;
 
 pll pll
 (
@@ -212,12 +212,11 @@ assign CLK_VIDEO = clk_video;
 // after initialization. Hold the core in reset until that first release.
 // RESET, status[0] and the OSD button hold reset for as long as they are high;
 // the ~2.5 ms stretch applies after the last of them drops. ROM download end
-// and CPU error still trigger a reset on their edge.
+// triggers a reset on its falling edge.
 
 reg reset = 1;
 reg [16:0] reset_count = 0;
 reg rom_download_d = 0;
-reg error_d = 0;
 reg main_reset_seen = 0;
 reg configured = 0;
 
@@ -258,14 +257,11 @@ wire reset_hold = buttons[1] | status[0] | RESET | ~main_reset_seen | filling;
 
 always @(posedge clk_sys) begin
 	rom_download_d <= rom_download;
-	error_d <= error;
 
 	if (status[0]) main_reset_seen <= 1'b1;
 	else if (main_reset_seen) configured <= 1'b1;
 
-	if (reset_hold ||
-	    (!rom_download && rom_download_d) ||
-	    (error && !error_d)) begin
+	if (reset_hold || (!rom_download && rom_download_d)) begin
 		reset <= 1'b1;
 		reset_count <= 0;
 	end else if (reset) begin
@@ -298,6 +294,7 @@ chip8 chip8machine(
 
 	.cpu_halt(ram_loading),
 	.quirk_vip(status[21]),
+	.schip_half_pixels(status[23]),
 
 	.ntsc(1'b1),
 	.vga_wide(1'b0),
@@ -324,7 +321,7 @@ chip8 chip8machine(
 	.upload_addr(filling ? fill_addr : ioctl_addr[11:0] + 12'd512),
 	.upload_data(filling ? 8'd0 : ioctl_data),
 
-	.error(error)
+	.error()
 );
 
 

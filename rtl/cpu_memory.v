@@ -42,8 +42,9 @@ integer byte_index;
 initial begin
 	for (byte_index = 0; byte_index < 512; byte_index = byte_index + 1)
 		boot_ram[byte_index] = 0;
-	$readmemh("../rom/font_large.vh", boot_ram, 0, 255);
-	$readmemh("../rom/font_small.vh", boot_ram, 256, 383);
+	// Pack the fonts at their original SCHIP addresses for direct ROM access.
+	$readmemh("../rom/font_small.vh", boot_ram, 0, 79);
+	$readmemh("../rom/font_large.vh", boot_ram, 80, 239);
 	$readmemh("../rom/reset.vh", boot_ram, 384);
 //	$readmemh("../rom/title.vh", ram, 512);
 	$readmemh("../rom/logo.vh", ram, 512);

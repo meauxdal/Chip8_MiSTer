@@ -55,10 +55,16 @@ module chip8(
 	
 	output			error,
 	output			vga_raster_hblank,
-	output			vga_raster_vblank
+	output			vga_raster_vblank,
+	input				schip_half_pixels
 );
 
 wire vga_hires; 			// whether to use the hires display
+// The low-resolution framebuffer layout changes only when the core resets.
+reg half_pixels = 0;
+always @(posedge blit_clk)
+	if (res)
+		half_pixels <= schip_half_pixels;
 wire vga_beam_outside;	// the beam is outside the playfield
 
 // Framebuffer RAM wires, used by VGA circuit
@@ -184,7 +190,7 @@ vga_block Vga(
 	.clk   (disp_clk),
 
 	.ntsc  (ntsc),
-	.hires (vga_hires),
+	.hires (vga_hires || half_pixels),
 	.wide  (vga_wide),
 	
 	.hsync (vga_hsync),
@@ -210,6 +216,7 @@ assign vga_vblank = vga_beam_outside;
 blitter Blitter(
 	.clk(blit_clk),
 	.hires(vga_hires),
+	.half_pixels(half_pixels),
 
 	.operation(blit_op),
 	.src(blit_src_addr),
