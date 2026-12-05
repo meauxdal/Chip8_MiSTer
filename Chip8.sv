@@ -208,19 +208,17 @@ assign CLK_VIDEO = clk_video;
 
 // Reset circuit
 
-// The core starts in reset and stays there until Main has configured it.
-// For 8-bit cores Main sets status[0] right after identifying the core,
-// writes the saved status, and clears status[0] last. Until status[0] has
-// been seen high once, the status bits are not yet the user's (Borders
-// would read as Hide), so hold reset and blank video until then. RESET,
-// status[0] and the OSD button hold reset for as long as they are high;
-// the ~2.5 ms stretch applies after the last of them drops. ROM download
-// end and CPU error still trigger a reset on their edge.
+// Main asserts status[0] before loading the saved settings and clears it
+// after initialization. Hold the core in reset until that first release.
+// RESET, status[0] and the OSD button hold reset for as long as they are high;
+// the ~2.5 ms stretch applies after the last of them drops. ROM download end
+// and CPU error still trigger a reset on their edge.
 
 reg reset = 1;
 reg [16:0] reset_count = 0;
 reg rom_download_d = 0;
 reg error_d = 0;
+reg main_reset_seen = 0;
 reg configured = 0;
 
 // Program RAM fill. A loaded program only overwrites its own bytes, so the
@@ -256,13 +254,14 @@ end
 // filling starting, so the RAM port and CPU halt don't drop in between.
 wire ram_loading = rom_download | rom_download_d | filling;
 
-wire reset_hold = buttons[1] | status[0] | RESET | ~configured | filling;
+wire reset_hold = buttons[1] | status[0] | RESET | ~main_reset_seen | filling;
 
 always @(posedge clk_sys) begin
 	rom_download_d <= rom_download;
 	error_d <= error;
 
-	if (status[0]) configured <= 1'b1;
+	if (status[0]) main_reset_seen <= 1'b1;
+	else if (main_reset_seen) configured <= 1'b1;
 
 	if (reset_hold ||
 	    (!rom_download && rom_download_d) ||
@@ -367,21 +366,30 @@ reg [23:0] vid_rgb;
 
 wire ce_next = scandoubler ? (ce_cnt == 2'd3) : ce_cnt[0];
 
-// Sync runs from power-up, but the picture stays black until Main has sent
-// the status bits (see the reset circuit).
+// Keep sync running from power-up. Start active video at VSync with the saved
+// border setting so neither the scaler nor the screen sees a default-sized
+// playfield during startup. Apply later border changes at VSync too.
 reg [1:0] configured_v = 0;
+reg [1:0] borders_v = 0;
+reg       video_ready = 0;
+reg       show_borders = 0;
 
 always @(posedge CLK_VIDEO) begin
 	configured_v <= {configured_v[0], configured};
+	borders_v <= {borders_v[0], status[20]};
 	ce_cnt <= ce_cnt + 2'd1;
 	ce_pix <= ce_next;
 
 	if (ce_next) begin
 		vid_hs <= ~core_hs;
 		vid_vs <= ~core_vs;
-		vid_hblank <= status[20] ? core_raster_hblank : core_hblank;
-		vid_vblank <= status[20] ? core_raster_vblank : core_vblank;
-		vid_rgb <= !configured_v[1] ? 24'h000000 :
+		if (vid_vs && !core_vs && configured_v[1]) begin
+			video_ready <= 1'b1;
+			show_borders <= borders_v[1];
+		end
+		vid_hblank <= show_borders ? core_raster_hblank : core_hblank;
+		vid_vblank <= !video_ready | (show_borders ? core_raster_vblank : core_vblank);
+		vid_rgb <= !video_ready ? 24'h000000 :
 		           core_pixel ? pal[47:24] : pal[23:0];
 	end
 end
@@ -419,8 +427,8 @@ wire [1:0] ar = status[122:121];
 
 // Original aspect. VIP pixels are slightly tall. 1:1 makes them square: the
 // playfield (Borders Hide) is 2:1, the whole raster (Borders Show) is 384x240.
-wire [11:0] arx_orig = !status[22] ? 12'd1703 : status[20] ? 12'd8 : 12'd2;
-wire [11:0] ary_orig = !status[22] ? 12'd980  : status[20] ? 12'd5 : 12'd1;
+wire [11:0] arx_orig = !status[22] ? 12'd1703 : show_borders ? 12'd8 : 12'd2;
+wire [11:0] ary_orig = !status[22] ? 12'd980  : show_borders ? 12'd5 : 12'd1;
 
 video_freak video_freak
 (
