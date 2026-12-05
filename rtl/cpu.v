@@ -127,8 +127,13 @@ wire [3:0] keyMatrix_selected =
 	keyMatrix_edge[15] ? 4'd15 :
 	4'bX;
 
-// Fx75/Fx85 fix
+// User flags survive interpreter reset, with deterministic power-on contents.
 reg [7:0]	rpl[0:15];
+integer flag_index;
+initial begin
+	for (flag_index = 0; flag_index < 16; flag_index = flag_index + 1)
+		rpl[flag_index] = 0;
+end
 
 wire [7:0] randomNumber;
 
@@ -462,11 +467,11 @@ always @(posedge clk) begin
 							state <= `STATE_SETUP_R1;
 						end
 						16'hF?29: begin
-							i <= {2'b10, vx[3:0], 3'b000};
+							i <= 12'd5 * vx[3:0];
 							state <= `STATE_SETUP_R1;
 						end
 						16'hF?30: begin
-							i <= {vx[3:0], 4'b0000};
+							i <= 12'h050 + 12'd10 * vx[3:0];
 							state <= `STATE_SETUP_R1;
 						end
 						16'hF?33: begin

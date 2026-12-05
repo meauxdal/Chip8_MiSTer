@@ -22,6 +22,8 @@ The CPU Speed menu offers Fast (about 1,250 instructions per second), Turbo (6,0
 
 The Quirks menu selects SCHIP behaviour (the default) or original CHIP-8, where 8XY6/8XYE shift VY into VX and FX55/FX65 advance I. Use CHIP-8 for programs written for the COSMAC VIP.
 
+The SCHIP low-res menu defaults to Modern. Select HP-48 and reset or reload the program to enable half-pixel scrolling and 8×16 low-resolution `DXY0` sprites, as used by Hap's Emutest.
+
 Palettes are supported via [.gbp](https://www.nortakales.com/page/gbpEditor). For examples see the [Palettes](https://github.com/MiSTer-devel/Gameboy_MiSTer/tree/master/Palette) folder in the Gameboy_MiSTer repository.
 
 The Chip-8 machine has a hex keypad for input. This has been mapped to the PC keyboard as follows:
