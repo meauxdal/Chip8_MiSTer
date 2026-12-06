@@ -73,10 +73,8 @@ wire [10:0] vEnd_NTSC       = 262 - 1;
 wire hsync_syncgen;
 wire vsync_syncgen;
 
-// VSync only changes on the leading edge of HSync. The sync generator flips
-// v_sync at the start of a line (h_pos 0), well after HSync has ended; sys
-// XORs VSync into composite sync, so that put stray sync edges mid-line and
-// upset the horizontal lock of a CRT on csync/sync-on-green.
+// Change VSync only on the HSync leading edge. sys XORs VSync into csync, so
+// a mid-line edge would upset CRT horizontal lock.
 reg hsync_syncgen_d;
 
 always @(posedge clk) begin
@@ -91,10 +89,8 @@ wire[10:0] pixel_x, pixel_y;
 
 // Sync generator
 	
-// The sync generator free-runs and ignores the CPU reset. Holding it in reset
-// stopped HSync/VSync for the whole ~2.5 ms reset pulse (core load, ROM load,
-// OSD reset), so a CRT lost sync and flashed pink. The display address
-// generator resynchronises on the next VSync, so nothing else needs it.
+// Free-running: resets must not drop sync on a CRT. The display address
+// generator resynchronises on the next VSync.
 vga_sync SyncGenerator(
 	.clk (clk),
 	.res (1'b0),
