@@ -23,7 +23,7 @@ localparam CONF_STR = {
 	"-;",
 	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
-	"O[15:13],Palette,White,Amber,Green,Inverted,LCD,Custom;",
+	"O[15:13],Palette,Auto,White,Amber,Green,Inverted,HP-48,Custom;",
 	"H0F2,GBP,Load Custom Palette;",
 	"-;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
@@ -42,7 +42,7 @@ localparam CONF_STR = {
 
 wire [127:0] status;
 
-localparam PAL_CUSTOM = 3'd5;
+localparam PAL_CUSTOM = 3'd6;
 wire [2:0] palette_sel = status[15:13];
 wire        forced_scandoubler;
 
@@ -339,16 +339,20 @@ always @(posedge clk_sys) begin
 	end
 end
 
+localparam [47:0] PAL_WHITE = {24'hFFFFFF, 24'h000000};
+localparam [47:0] PAL_HP48  = {24'h303A34, 24'hA8B49C};
+
 reg [47:0] pal;
 always @(*) begin
 	case (palette_sel)
-		3'd0:    pal = {24'hFFFFFF, 24'h000000}; // White
-		3'd1:    pal = {24'hFFBF5A, 24'h000000}; // Amber
-		3'd2:    pal = {24'h8FFF63, 24'h000000}; // Green
-		3'd3:    pal = {24'h000000, 24'hFFFFFF}; // Inverted
-		3'd4:    pal = {24'h6D6D55, 24'hDBDB55}; // LCD
-		3'd5:    pal = pal_custom;
-		default: pal = {24'hFFFFFF, 24'h000000};
+		3'd0:    pal = status[21] ? PAL_WHITE : PAL_HP48; // Auto: by quirks
+		3'd1:    pal = PAL_WHITE;
+		3'd2:    pal = {24'hFFBF5A, 24'h000000}; // Amber
+		3'd3:    pal = {24'h8FFF63, 24'h000000}; // Green
+		3'd4:    pal = {24'h000000, 24'hFFFFFF}; // Inverted
+		3'd5:    pal = PAL_HP48;
+		3'd6:    pal = pal_custom;
+		default: pal = PAL_WHITE;
 	endcase
 end
 

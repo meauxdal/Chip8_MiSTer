@@ -61,7 +61,7 @@ module cpu(
 	input						clk_60hz_in,
 	input						vsync_in,
 	input						halt,
-	input						quirk_vip,	// CHIP-8: shift VY, FX55/FX65 advance I
+	input						quirk_vip,	// CHIP-8: shift VY, FX55/FX65 advance I, BNNN uses V0
 
 	input			[15:0]	keyMatrix,
 
