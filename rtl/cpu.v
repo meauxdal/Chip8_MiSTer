@@ -322,9 +322,8 @@ always @(posedge clk) begin
 							// exit interpreter - do nothing (wait for user reset)
 							error <= 1;
 						end
-						// Lores and hires lay out the framebuffer differently, so
-						// a mode switch clears it (as Octo and modern SCHIP do)
-						// instead of showing the old bytes rearranged.
+						// Lores and hires use different layouts: clear on switch,
+						// as Octo and modern SCHIP do
 						16'h00FE: if (blit_done) begin
 							hires <= 0;
 							blit_op <= `BLIT_OP_CLEAR;

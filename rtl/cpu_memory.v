@@ -72,8 +72,8 @@ always @(posedge a_clk)
 			a_data_out <= ram[a_addr];
 	end
 
-// The blitter's port restores the fonts and reset program while the CPU is held
-// in reset. Games can use the entire address range once the copy finishes.
+// The blitter port restores fonts and the reset program while the CPU is in
+// reset, so games may use all of RAM.
 always @(posedge b_clk) begin
 	restore_d <= restore;
 	if (restoring)

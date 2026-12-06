@@ -27,7 +27,7 @@ localparam CONF_STR = {
 	"H0F2,GBP,Load Custom Palette;",
 	"-;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"O[22],Pixel aspect,VIP,1:1;",
+	"O[25:24],Pixel aspect,Auto,VIP,1:1;",
 	"O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"O[20],Borders,Hide,Show;",
@@ -182,7 +182,7 @@ reg [13:0] cpu_clk_count = 14'd3999;
 always @(posedge clk_sys) begin
 	if (cpu_clk_count == 0) begin
 		cpu_clk <= ~cpu_clk;
-		// Pick the next half-period at a clock edge so changing speed can't cut a pulse short.
+		// Reload at an edge so a speed change never cuts a pulse short
 		case (status[3:2])
 			2'd0: cpu_clk_count <= 14'd3999; // Fast: 6.25 kHz
 			2'd1: cpu_clk_count <= 14'd832;  // Turbo: 30 kHz
@@ -208,11 +208,9 @@ assign CLK_VIDEO = clk_video;
 
 // Reset circuit
 
-// Main asserts status[0] before loading the saved settings and clears it
-// after initialization. Hold the core in reset until that first release.
-// RESET, status[0] and the OSD button hold reset for as long as they are high;
-// the ~2.5 ms stretch applies after the last of them drops. ROM download end
-// triggers a reset on its falling edge.
+// Stay in reset until Main first releases status[0], so the core starts with
+// the saved settings. Reset sources stretch ~2.5 ms after the last one drops;
+// a finished ROM download resets on its falling edge.
 
 reg reset = 1;
 reg [16:0] reset_count = 0;
@@ -220,12 +218,9 @@ reg rom_download_d = 0;
 reg main_reset_seen = 0;
 reg configured = 0;
 
-// Program RAM fill. A loaded program only overwrites its own bytes, so the
-// rest of 0x200-0xFFF would still hold the start-up splash or the previous
-// program. Programs expect it to read as zero (Rule 30 even loads registers
-// from past its own end), so once a download ends, write zeros from the
-// byte after the last one loaded up to 0xFFF. The CPU is held in reset
-// meanwhile; 0xE00 bytes at clk_sys take about 72 us.
+// After a download, zero RAM from the end of the program to 0xFFF. Programs
+// expect unused RAM to read as zero (Rule 30 loads registers past its own
+// end). The CPU stays in reset; a full fill takes about 72 us.
 
 reg        filling = 0;
 reg [11:0] fill_addr = 0;
@@ -249,8 +244,7 @@ always @(posedge clk_sys) begin
 	end
 end
 
-// rom_download_d covers the one clock between the download ending and
-// filling starting, so the RAM port and CPU halt don't drop in between.
+// rom_download_d bridges the clock between download end and fill start.
 wire ram_loading = rom_download | rom_download_d | filling;
 
 wire reset_hold = buttons[1] | status[0] | RESET | ~main_reset_seen | filling;
@@ -367,9 +361,8 @@ reg [23:0] vid_rgb;
 
 wire ce_next = scandoubler ? (ce_cnt == 2'd3) : ce_cnt[0];
 
-// Keep sync running from power-up. Start active video at VSync with the saved
-// border setting so neither the scaler nor the screen sees a default-sized
-// playfield during startup. Apply later border changes at VSync too.
+// Sync runs from power-up. Active video starts, and border changes apply, at
+// VSync so the scaler never sees a default-sized playfield.
 reg [1:0] configured_v = 0;
 reg [1:0] borders_v = 0;
 reg       video_ready = 0;
@@ -426,10 +419,12 @@ video_mixer #(.LINE_LENGTH(256), .GAMMA(1)) video_mixer
 
 wire [1:0] ar = status[122:121];
 
-// Original aspect. VIP pixels are slightly tall. 1:1 makes them square: the
-// playfield (Borders Hide) is 2:1, the whole raster (Borders Show) is 384x240.
-wire [11:0] arx_orig = !status[22] ? 12'd1703 : show_borders ? 12'd8 : 12'd2;
-wire [11:0] ary_orig = !status[22] ? 12'd980  : show_borders ? 12'd5 : 12'd1;
+// VIP pixels are slightly tall. Square pixels make the playfield 2:1 and the
+// full raster 384x240. Auto: square for SCHIP, VIP for CHIP-8.
+wire par_square = status[25:24] == 2'd0 ? !status[21] : status[25:24] == 2'd2;
+
+wire [11:0] arx_orig = !par_square ? 12'd1703 : show_borders ? 12'd8 : 12'd2;
+wire [11:0] ary_orig = !par_square ? 12'd980  : show_borders ? 12'd5 : 12'd1;
 
 video_freak video_freak
 (
