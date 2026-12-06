@@ -17,20 +17,20 @@ localparam CONF_STR = {
 	"-;",
 	"F1,CH8SC8,Load Program;",
 	"-;",
-	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
+	"P1,Audio & Video;",
+	"P1O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"P1O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
+	"P1O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
+	"P1O[20],Borders,Show,Hide;",
+	"-;",
 	"O[21],Quirks,SCHIP,CHIP-8;",
 	"O[23],SCHIP low-res,Modern,HP-48;",
-	"-;",
-	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
-	"-;",
 	"O[15:13],Palette,Auto,White,Amber,Green,Inverted,HP-48,Custom;",
 	"H0F2,GBP,Load Custom Palette;",
-	"-;",
-	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"O[25:24],Pixel aspect,Auto,VIP,1:1;",
-	"O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
-	"O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
-	"O[20],Borders,Hide,Show;",
+	"-;",
+	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
+	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
 	"R0,Reset;",
 	"J1,Fire,Extra,Key A,Key B,Key C,Key D,Key E,Key F;",
@@ -370,7 +370,7 @@ reg       show_borders = 0;
 
 always @(posedge CLK_VIDEO) begin
 	configured_v <= {configured_v[0], configured};
-	borders_v <= {borders_v[0], status[20]};
+	borders_v <= {borders_v[0], ~status[20]};
 	ce_cnt <= ce_cnt + 2'd1;
 	ce_pix <= ce_next;
 

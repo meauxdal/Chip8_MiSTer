@@ -14,7 +14,7 @@ SuperChip has traditionally been implemented as a virtual machine, but this is a
 Press F12 to bring up the OSD. From here you can select a .CH8-file to load.
 
 Video output timings match COSMAC VIP (original CHIP-8 target). 15.7kHz support (60Hz SD CRT).
-The Borders option makes the OSD larger over analog; by default it is scrunched.
+Borders (Audio & Video menu) defaults to Show, which keeps the OSD readable over analog. Hide crops to the active display and scrunches the OSD.
 
 Pixel aspect sets the HDMI pixel shape when Aspect ratio is Original. Auto uses square pixels with SCHIP quirks and the VIP shape with CHIP-8 quirks. Analog output always keeps the VIP shape.
 
