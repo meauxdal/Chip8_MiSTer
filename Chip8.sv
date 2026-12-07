@@ -22,7 +22,7 @@ localparam CONF_STR = {
 	"P1O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"P1O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"P1O[20],Borders,Show,Hide;",
-	"P1O[27:26],Beep,Auto,VIP,HP-48,Low;",
+	"P1O[28:26],Beep,Auto,VIP,HP-48,440 Hz,220 Hz;",
 	"-;",
 	"O[21],Quirks,SCHIP,CHIP-8;",
 	"O[23],SCHIP low-res,Modern,HP-48;",
@@ -177,18 +177,19 @@ assign CLK_VIDEO = clk_video;
 
 // Square-wave beep from clk_sys. VIP: U15 555, ~1306 Hz. HP-48: 880 Hz.
 // Auto follows Quirks.
-wire [1:0] beep_sel = status[27:26] != 2'd0 ? status[27:26] :
-                      status[21] ? 2'd1 : 2'd2;
-reg [15:0] beep_count = 0;
+wire [2:0] beep_sel = status[28:26] != 3'd0 ? status[28:26] :
+                      status[21] ? 3'd1 : 3'd2;
+reg [16:0] beep_count = 0;
 reg        beep_wave = 0;
 always @(posedge clk_sys) begin
 	if (beep_count == 0) begin
 		beep_wave <= ~beep_wave;
 		// Reload at an edge so a tone change never cuts a half-cycle short
 		case (beep_sel)
-			2'd1:    beep_count <= 16'd19141; // VIP: 1306 Hz
-			2'd2:    beep_count <= 16'd28408; // HP-48: 880 Hz
-			default: beep_count <= 16'd56817; // Low: 440 Hz
+			3'd1:    beep_count <= 17'd19141;  // VIP: 1306 Hz
+			3'd2:    beep_count <= 17'd28408;  // HP-48: 880 Hz
+			3'd3:    beep_count <= 17'd56817;  // 440 Hz
+			default: beep_count <= 17'd113635; // 220 Hz
 		endcase
 	end else begin
 		beep_count <= beep_count - 1'b1;
