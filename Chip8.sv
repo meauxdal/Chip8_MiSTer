@@ -15,25 +15,34 @@ module emu
 localparam CONF_STR = {
 	"Chip8;;",
 	"-;",
+
 	"F1,CH8SC8,Load Program;",
 	"-;",
-	"P1,Audio & Video;",
-	"P1O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"P1O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
-	"P1O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
-	"P1O[20],Borders,Show,Hide;",
-	"P1O[28:26],Beep,Auto,VIP,HP-48,440 Hz,220 Hz;",
-	"-;",
-	"O[21],Quirks,SCHIP,CHIP-8;",
-	"O[23],SCHIP low-res,Modern,HP-48;",
-	"O[15:13],Palette,Auto,White,Amber,Green,Inverted,HP-48,Custom;",
-	"H0F2,GBP,Load Custom Palette;",
-	"O[25:24],Pixel aspect,Auto,VIP,1:1;",
-	"-;",
+
 	"O[3:2],CPU Speed,Fast,Turbo,Max,Slow;",
 	"O[18:16],Joystick,8-way,SNES,CHIP-8,SCHIP 3-C,SCHIP 7-8,Paddle;",
 	"-;",
+
+	"O[22:21],Quirks,Auto,CHIP-8,SCHIP;",
+	"O[23],SCHIP low-res,Modern,HP-48;",
+	"O[15:13],Palette,Auto,White,Amber,Green,Inverted,HP-48,Custom;",
+	"H0F2,GBP,Load Custom Palette;",
+	"-;",
+
+	"P1,Audio & Video;",
+	"P1-;",
+	"P1O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"P1O[25:24],Pixel aspect,Auto,VIP,1:1;",
+	"P1-;",
+	"P1O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
+	"P1O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
+	"P1O[20],Borders,Show,Hide;",
+	"P1-;",
+	"P1O[28:26],Beep,Auto,VIP,HP-48,440 Hz,220 Hz;",
+	"-;",
+
 	"R0,Reset;",
+
 	"J1,Fire,Extra,Key A,Key B,Key C,Key D,Key E,Key F;",
 	"jn,A,B,Y,X,L,R,Select,Start;",
 	"V,v",`BUILD_DATE
@@ -45,6 +54,7 @@ wire [127:0] status;
 
 localparam PAL_CUSTOM = 3'd6;
 wire [2:0] palette_sel = status[15:13];
+wire       quirk_vip;
 wire        forced_scandoubler;
 
 wire        ioctl_wr;
@@ -178,7 +188,7 @@ assign CLK_VIDEO = clk_video;
 // Square-wave beep from clk_sys. VIP: U15 555, ~1306 Hz. HP-48: 880 Hz.
 // Auto follows Quirks.
 wire [2:0] beep_sel = status[28:26] != 3'd0 ? status[28:26] :
-                      status[21] ? 3'd1 : 3'd2;
+                      quirk_vip ? 3'd1 : 3'd2;
 reg [16:0] beep_count = 0;
 reg        beep_wave = 0;
 always @(posedge clk_sys) begin
@@ -271,6 +281,32 @@ end
 
 wire [15:0] current_opcode;
 
+// Quirks Auto: CHIP-8 until the program executes a SCHIP-only opcode. Cleared
+// by a new download, kept across resets. cpu_opcode is in the cpu_clk domain:
+// accept it only after two equal samples. The CPU clears it in reset, so stale
+// values from the previous program are ignored while loading or in reset.
+
+reg [15:0] opcode_q1, opcode_q2;
+reg        schip_seen = 0;
+
+wire schip_opcode =
+	(opcode_q2[15:4] == 12'h00C && opcode_q2[3:0] != 4'h0) ||
+	(opcode_q2[15:3] == 13'h001F && opcode_q2[2:0] >= 3'd3) ||   // 00FB-00FF
+	(opcode_q2[15:12] == 4'hF && (opcode_q2[7:0] == 8'h30 ||
+	                              opcode_q2[7:0] == 8'h75 ||
+	                              opcode_q2[7:0] == 8'h85));
+
+always @(posedge clk_sys) begin
+	opcode_q1 <= current_opcode;
+	opcode_q2 <= opcode_q1;
+	if (rom_download)
+		schip_seen <= 1'b0;
+	else if (!ram_loading && !reset && opcode_q1 == opcode_q2 && schip_opcode)
+		schip_seen <= 1'b1;
+end
+
+assign quirk_vip = status[22:21] == 2'd0 ? !schip_seen : status[22:21] == 2'd1;
+
 wire core_hs, core_vs;        // negative sync
 wire core_hblank, core_vblank; // these frame the playfield only
 wire core_raster_hblank, core_raster_vblank;
@@ -284,7 +320,7 @@ chip8 chip8machine(
 	.blit_clk(clk_sys),
 
 	.cpu_halt(ram_loading),
-	.quirk_vip(status[21]),
+	.quirk_vip(quirk_vip),
 	.schip_half_pixels(status[23]),
 
 	.ntsc(1'b1),
@@ -336,7 +372,7 @@ localparam [47:0] PAL_HP48  = {24'h303A34, 24'hA8B49C};
 reg [47:0] pal;
 always @(*) begin
 	case (palette_sel)
-		3'd0:    pal = status[21] ? PAL_WHITE : PAL_HP48; // Auto: by quirks
+		3'd0:    pal = quirk_vip ? PAL_WHITE : PAL_HP48; // Auto: by quirks
 		3'd1:    pal = PAL_WHITE;
 		3'd2:    pal = {24'hFFBF5A, 24'h000000}; // Amber
 		3'd3:    pal = {24'h8FFF63, 24'h000000}; // Green
@@ -423,7 +459,7 @@ wire [1:0] ar = status[122:121];
 
 // VIP pixels are slightly tall. Square pixels make the playfield 2:1 and the
 // bordered raster 360x240. Auto: square for SCHIP, VIP for CHIP-8.
-wire par_square = status[25:24] == 2'd0 ? !status[21] : status[25:24] == 2'd2;
+wire par_square = status[25:24] == 2'd0 ? !quirk_vip : status[25:24] == 2'd2;
 
 wire [11:0] arx_orig = !par_square ? 12'd1703 : show_borders ? 12'd3 : 12'd2;
 wire [11:0] ary_orig = !par_square ? 12'd980  : show_borders ? 12'd2 : 12'd1;

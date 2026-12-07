@@ -260,6 +260,7 @@ always @(posedge clk) begin
 		pc <= 12'h180;
 		bytecounter <= 0;
 		blit_enable <= 0;
+		cur_instr <= 0;
 		error <= 0;
 	end else begin
 		if (clk_60hz_edge) begin
