@@ -22,6 +22,7 @@ localparam CONF_STR = {
 	"P1O[6:5],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"P1O[10:8],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"P1O[20],Borders,Show,Hide;",
+	"P1O[28:26],Beep,Auto,VIP,HP-48,440 Hz,220 Hz;",
 	"-;",
 	"O[21],Quirks,SCHIP,CHIP-8;",
 	"O[23],SCHIP low-res,Modern,HP-48;",
@@ -115,16 +116,6 @@ wire [15:0] joy_keys = joy1_keys | joy2_keys;
 wire pal_download = ioctl_download && ioctl_index[5:0] == 6'd2;
 wire rom_download = ioctl_download && !pal_download;
 
-reg [4:0] audio_count;
-always @(posedge clk_12k)
-	audio_count <= audio_count + 1'b1;
-
-wire audio_enable;
-wire audio = audio_enable && &audio_count[4:3];
-assign AUDIO_R = audio ? 16'h2000: 16'h0000;
-assign AUDIO_L = audio ? 16'h2000: 16'h0000;
-assign AUDIO_S = 0;
-assign AUDIO_MIX = 0;
 
 assign LED_POWER = 0;
 assign LED_DISK  = 0;
@@ -155,8 +146,6 @@ assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 
 wire clk_sys; // 50MHz
 wire clk_video; // 14.08512MHz = 8x the VIP's 1861 dot clock; also CLK_VIDEO
-wire clk_12k; // 6 KHz, despite the name
-wire clk_1m; // 1MHz, for dividing into the required smaller amounts
 wire locked;
 reg cpu_clk = 0;
 
@@ -166,17 +155,6 @@ pll pll
 	.outclk_0(clk_video),
 	.locked(locked)
 );
-
-reg [4:0] clkdiv_1m_count = 0;
-reg       clk_1m_r = 0;
-always @(posedge CLK_50M) begin
-	clkdiv_1m_count <= clkdiv_1m_count + 5'd1;
-	if (clkdiv_1m_count == 24) begin
-		clk_1m_r <= ~clk_1m_r;
-		clkdiv_1m_count <= 0;
-	end
-end
-assign clk_1m = clk_1m_r;
 
 reg [13:0] cpu_clk_count = 14'd3999;
 always @(posedge clk_sys) begin
@@ -194,17 +172,36 @@ always @(posedge clk_sys) begin
 	end
 end
 
-reg [6:0] clkdiv_12_count;
-always @(posedge clk_1m) begin
-	clkdiv_12_count <= clkdiv_12_count + 7'd1;
-	if (clkdiv_12_count == 82) begin // should be 82 + 1/3 but yolo
-		clk_12k <= ~clk_12k;
-		clkdiv_12_count <= 0;
+assign clk_sys = CLK_50M;
+assign CLK_VIDEO = clk_video;
+
+// Square-wave beep from clk_sys. VIP: U15 555, ~1306 Hz. HP-48: 880 Hz.
+// Auto follows Quirks.
+wire [2:0] beep_sel = status[28:26] != 3'd0 ? status[28:26] :
+                      status[21] ? 3'd1 : 3'd2;
+reg [16:0] beep_count = 0;
+reg        beep_wave = 0;
+always @(posedge clk_sys) begin
+	if (beep_count == 0) begin
+		beep_wave <= ~beep_wave;
+		// Reload at an edge so a tone change never cuts a half-cycle short
+		case (beep_sel)
+			3'd1:    beep_count <= 17'd19141;  // VIP: 1306 Hz
+			3'd2:    beep_count <= 17'd28408;  // HP-48: 880 Hz
+			3'd3:    beep_count <= 17'd56817;  // 440 Hz
+			default: beep_count <= 17'd113635; // 220 Hz
+		endcase
+	end else begin
+		beep_count <= beep_count - 1'b1;
 	end
 end
 
-assign clk_sys = CLK_50M;
-assign CLK_VIDEO = clk_video;
+wire audio_enable;
+wire audio = audio_enable && beep_wave;
+assign AUDIO_R = audio ? 16'h2000: 16'h0000;
+assign AUDIO_L = audio ? 16'h2000: 16'h0000;
+assign AUDIO_S = 0;
+assign AUDIO_MIX = 0;
 
 // Reset circuit
 
