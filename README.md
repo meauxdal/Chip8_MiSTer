@@ -24,6 +24,8 @@ The Quirks menu selects SCHIP behaviour (the default) or original CHIP-8, where 
 
 The SCHIP low-res menu defaults to Modern. Select HP-48 and reset or reload the program to enable half-pixel scrolling and 8x16 low-resolution `DXY0` sprites, as used by Hap's Emutest.
 
+Beep (Audio & Video menu) defaults to Auto: the VIP tone (about 1306 Hz) with CHIP-8 quirks and the HP-48 tone (880 Hz) with SCHIP quirks. Low plays 440 Hz.
+
 The Palette menu defaults to Auto: white on black with CHIP-8 quirks, and an HP-48 style LCD with SCHIP quirks.
 
 Custom palettes are supported via [.gbp](https://www.nortakales.com/page/gbpEditor). For examples see the [Palettes](https://github.com/MiSTer-devel/Gameboy_MiSTer/tree/master/Palette) folder in the Gameboy_MiSTer repository.
