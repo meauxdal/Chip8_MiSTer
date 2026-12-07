@@ -285,8 +285,10 @@ wire [15:0] current_opcode;
 // by a new download, kept across resets. cpu_opcode is in the cpu_clk domain:
 // accept it only after two equal samples. The CPU clears it in reset, so stale
 // values from the previous program are ignored while loading or in reset.
+// The reset stub at 0x180 runs 00FF/00FE itself: arm on its final JP 200.
 
 reg [15:0] opcode_q1, opcode_q2;
+reg        schip_armed = 0;
 reg        schip_seen = 0;
 
 wire schip_opcode =
@@ -301,8 +303,13 @@ always @(posedge clk_sys) begin
 	opcode_q2 <= opcode_q1;
 	if (rom_download)
 		schip_seen <= 1'b0;
-	else if (!ram_loading && !reset && opcode_q1 == opcode_q2 && schip_opcode)
+	else if (schip_armed && opcode_q1 == opcode_q2 && schip_opcode)
 		schip_seen <= 1'b1;
+
+	if (ram_loading || reset)
+		schip_armed <= 1'b0;
+	else if (opcode_q1 == opcode_q2 && opcode_q2 == 16'h1200)
+		schip_armed <= 1'b1;
 end
 
 assign quirk_vip = status[22:21] == 2'd0 ? !schip_seen : status[22:21] == 2'd1;
