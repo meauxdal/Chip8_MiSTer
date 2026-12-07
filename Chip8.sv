@@ -24,7 +24,7 @@ localparam CONF_STR = {
 	"-;",
 
 	"O[22:21],Quirks,Auto,CHIP-8,SCHIP;",
-	"O[23],SCHIP low-res,Modern,HP-48;",
+	"O[23],SCHIP low-res,HP-48,Modern;",
 	"O[15:13],Palette,Auto,White,Amber,Green,Inverted,HP-48,Custom;",
 	"H0F2,GBP,Load Custom Palette;",
 	"-;",
@@ -328,7 +328,7 @@ chip8 chip8machine(
 
 	.cpu_halt(ram_loading),
 	.quirk_vip(quirk_vip),
-	.schip_half_pixels(status[23]),
+	.schip_half_pixels(!status[23]),
 
 	.ntsc(1'b1),
 	.vga_wide(1'b0),

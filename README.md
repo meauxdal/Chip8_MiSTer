@@ -20,9 +20,9 @@ Pixel aspect sets the HDMI pixel shape when Aspect ratio is Original. Auto uses 
 
 The CPU Speed menu offers Fast (about 1,250 instructions per second), Turbo (6,000), Max (12,000), and Slow (500). These rates are for five-cycle instructions. Turbo and Max target the CHIP-8 database recommendations of 100 and 200 instructions per frame at 60 Hz.
 
-The Quirks menu selects SCHIP behaviour (the default) or original CHIP-8, where 8XY6/8XYE shift VY into VX, FX55/FX65 advance I, and BNNN always adds V0. Use CHIP-8 for programs written for the COSMAC VIP.
+The Quirks menu defaults to Auto, which starts with original CHIP-8 behaviour and switches to SCHIP once the program runs a SCHIP-only instruction. In CHIP-8 mode 8XY6/8XYE shift VY into VX, FX55/FX65 advance I, and BNNN always adds V0. CHIP-8 and SCHIP force either mode.
 
-The SCHIP low-res menu defaults to Modern. Select HP-48 and reset or reload the program to enable half-pixel scrolling and 8x16 low-resolution `DXY0` sprites, as used by Hap's Emutest.
+The SCHIP low-res menu defaults to HP-48: half-pixel scrolling and 8x16 low-resolution `DXY0` sprites, as on the HP-48 and used by Hap's Emutest. Select Modern and reset or reload the program for the low-res behaviour of modern interpreters such as Octo.
 
 Beep (Audio & Video menu) defaults to Auto: the VIP tone (about 1306 Hz) with CHIP-8 quirks and the HP-48 tone (880 Hz) with SCHIP quirks. 440 Hz and 220 Hz are lower A tones.
 
