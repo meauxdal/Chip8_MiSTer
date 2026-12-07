@@ -63,6 +63,11 @@ wire [10:0] hSyncStart_NTSC = 784;
 wire [10:0] hSyncEnd_NTSC   = 848;
 wire [10:0] hEnd_NTSC       = 896 - 1;
 
+// Visible border window. Leaves ~5.1 us back porch and ~2.8 us front porch
+// (71 ns units) so analog displays clamp black on blank, not border color.
+wire [10:0] hBorderStart_NTSC = 24;
+wire [10:0] hBorderEnd_NTSC   = 768 - 24;
+
 wire [10:0] vDisp_NTSC      = 480 / 2;
 wire [10:0] vSyncStart_NTSC = 486 / 2;
 wire [10:0] vSyncEnd_NTSC   = 496 / 2;
@@ -121,7 +126,8 @@ wire[10:0] disp_pixel_x = ntsc ? pixel_x - (768 - 512) / 2 : pixel_x;
 wire disp_display_enable = display_enable & (disp_pixel_x < pf_width);
 
 assign hblank = !(pixel_x < (ntsc ? hDisp_NTSC : hDisp_VGA) && disp_pixel_x < pf_width);
-assign raster_hblank = !(pixel_x < (ntsc ? hDisp_NTSC : hDisp_VGA));
+assign raster_hblank = ntsc ? !(pixel_x >= hBorderStart_NTSC && pixel_x < hBorderEnd_NTSC)
+                            : !(pixel_x < hDisp_VGA);
 assign raster_vblank = !(pixel_y < (ntsc ? vDisp_NTSC : vDisp_VGA));
 
 display Display(

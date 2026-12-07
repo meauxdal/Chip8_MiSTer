@@ -365,6 +365,9 @@ reg [1:0] borders_v = 0;
 reg       video_ready = 0;
 reg       show_borders = 0;
 
+wire hblank_sel = show_borders ? core_raster_hblank : core_hblank;
+wire vblank_sel = !video_ready | (show_borders ? core_raster_vblank : core_vblank);
+
 always @(posedge CLK_VIDEO) begin
 	configured_v <= {configured_v[0], configured};
 	borders_v <= {borders_v[0], ~status[20]};
@@ -378,9 +381,11 @@ always @(posedge CLK_VIDEO) begin
 			video_ready <= 1'b1;
 			show_borders <= borders_v[1];
 		end
-		vid_hblank <= show_borders ? core_raster_hblank : core_hblank;
-		vid_vblank <= !video_ready | (show_borders ? core_raster_vblank : core_vblank);
-		vid_rgb <= !video_ready ? 24'h000000 :
+		vid_hblank <= hblank_sel;
+		vid_vblank <= vblank_sel;
+		// Analog RGB is not masked by DE: drive black when blanked so the
+		// display's black-level clamp never samples the background color.
+		vid_rgb <= (hblank_sel | vblank_sel) ? 24'h000000 :
 		           core_pixel ? pal[47:24] : pal[23:0];
 	end
 end
@@ -417,11 +422,11 @@ video_mixer #(.LINE_LENGTH(256), .GAMMA(1)) video_mixer
 wire [1:0] ar = status[122:121];
 
 // VIP pixels are slightly tall. Square pixels make the playfield 2:1 and the
-// full raster 384x240. Auto: square for SCHIP, VIP for CHIP-8.
+// bordered raster 360x240. Auto: square for SCHIP, VIP for CHIP-8.
 wire par_square = status[25:24] == 2'd0 ? !status[21] : status[25:24] == 2'd2;
 
-wire [11:0] arx_orig = !par_square ? 12'd1703 : show_borders ? 12'd8 : 12'd2;
-wire [11:0] ary_orig = !par_square ? 12'd980  : show_borders ? 12'd5 : 12'd1;
+wire [11:0] arx_orig = !par_square ? 12'd1703 : show_borders ? 12'd3 : 12'd2;
+wire [11:0] ary_orig = !par_square ? 12'd980  : show_borders ? 12'd2 : 12'd1;
 
 video_freak video_freak
 (
